@@ -10,7 +10,7 @@ public class MainMenuSetup : Editor
     static void SetupMainMenu()
     {
         // ── Clear scene ──────────────────────────────────────────────────
-        foreach (GameObject go in Object.FindObjectsOfType<GameObject>())
+        foreach (GameObject go in Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None))
         {
             if (go == null) continue;
             if (go.transform.parent != null) continue;

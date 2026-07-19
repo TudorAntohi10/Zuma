@@ -4,7 +4,7 @@ public static class GameData
 {
     public static int HighestUnlockedLevel
     {
-        get => PlayerPrefs.GetInt("HighestUnlockedLevel", 1);
+        get => PlayerPrefs.GetInt("HighestUnlockedLevel", 2);
         private set { PlayerPrefs.SetInt("HighestUnlockedLevel", value); PlayerPrefs.Save(); }
     }
 

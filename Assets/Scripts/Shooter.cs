@@ -9,11 +9,15 @@ public class Shooter : MonoBehaviour
 
     private BallColor currentColor;
     private BallColor nextColor;
+    private SpecialBallType currentSpecial = SpecialBallType.None;
     private GameObject currentBallVisual;
     private GameObject nextBallVisual;
+    private GameObject specialLabel;
     private Camera mainCam;
     private bool canShoot = true;
     private float shootCooldown = 0.3f;
+    private int shotsFired = 0;
+    private const int SpecialEveryNShots = 8;
 
     private static readonly BallColor[] allColors = new BallColor[]
     {
@@ -31,11 +35,14 @@ public class Shooter : MonoBehaviour
 
         ShowCurrentBall();
         ShowNextBall();
+        UpdateSpecialLabel();
     }
 
     private void Update()
     {
         if (GameManager.Instance != null && GameManager.Instance.State != GameManager.GameState.Playing)
+            return;
+        if (ballChain != null && ballChain.IsIntro)
             return;
 
         // Rotate shooter to face mouse
@@ -94,14 +101,18 @@ public class Shooter : MonoBehaviour
         col.isTrigger = true;
 
         ProjectileBall proj = projGO.AddComponent<ProjectileBall>();
-        proj.Launch(fireDir, ballChain, currentColor);
+        proj.Launch(fireDir, ballChain, currentColor, currentSpecial);
 
-        // Cycle colors
-        currentColor = nextColor;
+        shotsFired++;
+        currentColor   = nextColor;
+        currentSpecial = (shotsFired % SpecialEveryNShots == 0)
+            ? (Random.value < 0.5f ? SpecialBallType.Slow : SpecialBallType.Bomb)
+            : SpecialBallType.None;
         nextColor = RandomColor();
 
         ShowCurrentBall();
         ShowNextBall();
+        UpdateSpecialLabel();
 
         canShoot = false;
         StartCoroutine(ShootCooldown());
@@ -120,11 +131,30 @@ public class Shooter : MonoBehaviour
 
         SpriteRenderer sr = currentBallVisual.GetComponent<SpriteRenderer>();
         if (sr != null)
-            sr.color = Ball.ColorMap[(int)currentColor];
+        {
+            sr.color = currentSpecial == SpecialBallType.Slow ? new Color(0.3f, 0.9f, 1f)
+                     : currentSpecial == SpecialBallType.Bomb ? new Color(1f, 0.4f, 0.05f)
+                     : Ball.ColorMap[(int)currentColor];
+        }
 
-        // Sit at the barrel tip so the ball appears loaded in the gun
         currentBallVisual.transform.position = transform.position + transform.up * barrelLength;
-        currentBallVisual.transform.localScale = Vector3.one * 0.9f;
+        float pulse = currentSpecial != SpecialBallType.None ? 1f + 0.12f * Mathf.Sin(Time.time * 8f) : 1f;
+        currentBallVisual.transform.localScale = Vector3.one * 0.9f * pulse;
+    }
+
+    private void UpdateSpecialLabel()
+    {
+        if (specialLabel == null)
+        {
+            specialLabel = new GameObject("SpecialLabel");
+            specialLabel.layer = LayerMask.NameToLayer("Ignore Raycast");
+            var sr = specialLabel.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = 10;
+        }
+
+        // Simple approach: tint the label object invisible and let the ball color speak
+        // A TextMeshPro world label would need TMP dependency wiring — skip for now
+        specialLabel.SetActive(false);
     }
 
     private void ShowNextBall()

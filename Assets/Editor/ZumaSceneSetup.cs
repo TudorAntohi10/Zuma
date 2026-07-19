@@ -11,7 +11,7 @@ public class ZumaSceneSetup : Editor
     static void SetupScene()
     {
         // 1. Find existing PathManager and get its root so we can preserve it
-        PathManager existingPM = Object.FindObjectOfType<PathManager>();
+        PathManager existingPM = Object.FindFirstObjectByType<PathManager>();
         GameObject existingPathRoot = null;
         if (existingPM != null)
         {
@@ -21,13 +21,13 @@ public class ZumaSceneSetup : Editor
         }
 
         // Clear existing objects except the camera and the PathManager
-        GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
+        GameObject[] allObjects = Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None);
         foreach (GameObject go in allObjects)
         {
             if (go == null) continue;
-            if (go.transform.parent != null) continue; // skip children; they'll be destroyed with their parent
+            if (go.transform.parent != null) continue;
             if (go.GetComponent<Camera>() != null) continue;
-            if (go == existingPathRoot) continue;      // preserve PathManager and its waypoints
+            if (go == existingPathRoot) continue;
             Object.DestroyImmediate(go);
         }
 
@@ -105,29 +105,33 @@ public class ZumaSceneSetup : Editor
         {
             pathGO = new GameObject("PathManager");
             pathManager = pathGO.AddComponent<PathManager>();
-            // Default oval path — edit waypoints in the Scene view, then re-run Setup Scene
-            // to rebuild the rest of the scene without touching the path.
-            pathManager.waypoints = new Vector2[]
-            {
-                new Vector2(-9.0f, -0.8f), // entry  — left gap, bottom edge
-                new Vector2(-7.0f, -4.0f), // lower-left
-                new Vector2( 0f,   -5.2f), // bottom
-                new Vector2( 7.0f, -4.0f), // lower-right
-                new Vector2( 9.0f,  0f),   // right
-                new Vector2( 7.0f,  4.0f), // upper-right
-                new Vector2( 0f,    5.2f), // top
-                new Vector2(-7.0f,  4.0f), // upper-left
-                new Vector2(-9.0f,  1.5f), // skull  — end / danger zone (left gap, top edge)
-            };
-            pathManager.showPathVisual = true;
+            Debug.Log("[Zuma] PathManager created — add waypoints in the Scene view.");
         }
         EditorUtility.SetDirty(pathGO);
 
-        // 5. Create BallChain
+        // 5. Create BallChain — Level 1: 30 balls, 3 colours, fixed sequence
+        BallColor[] level1Sequence = new BallColor[]
+        {
+            // Block 1: clear triplets (easy opening)
+            BallColor.Red,    BallColor.Red,    BallColor.Red,
+            BallColor.Yellow, BallColor.Yellow, BallColor.Yellow,
+            BallColor.Green,  BallColor.Green,  BallColor.Green,
+            // Block 2: interleaved pairs (mid challenge)
+            BallColor.Red,    BallColor.Yellow, BallColor.Red,
+            BallColor.Yellow, BallColor.Green,  BallColor.Yellow,
+            BallColor.Green,  BallColor.Red,    BallColor.Green,
+            // Block 3: triplets again (relief)
+            BallColor.Red,    BallColor.Red,    BallColor.Red,
+            BallColor.Green,  BallColor.Green,  BallColor.Green,
+            BallColor.Yellow, BallColor.Yellow, BallColor.Yellow,
+            // Block 4: final trio
+            BallColor.Red,    BallColor.Green,  BallColor.Yellow,
+        };
+
         GameObject chainGO = new GameObject("BallChain");
         BallChain ballChain = chainGO.AddComponent<BallChain>();
         ballChain.pathManager = pathManager;
-        ballChain.totalBallsToSpawn = 35;
+        ballChain.ballSequence = level1Sequence;
         ballChain.chainSpeed = 0.8f;
         ballChain.ballDiameter = 1.0f;
         EditorUtility.SetDirty(chainGO);
@@ -167,6 +171,7 @@ public class ZumaSceneSetup : Editor
         GameObject gmGO = new GameObject("GameManager");
         GameManager gameManager = gmGO.AddComponent<GameManager>();
         gameManager.ballChain = ballChain;
+        gameManager.levelIndex = 1;
         EditorUtility.SetDirty(gmGO);
 
         // 8. Create UI Canvas
@@ -286,7 +291,7 @@ public class ZumaSceneSetup : Editor
         MakeDivider(panelGO, -118f);
         TextMeshProUGUI livesText    = MakeRow(panelGO, "LIVES", "3",  -128f);
         MakeDivider(panelGO, -196f);
-        TextMeshProUGUI progressText = MakeRow(panelGO, "BALLS", "35", -206f);
+        TextMeshProUGUI progressText = MakeRow(panelGO, "BALLS", level1Sequence.Length.ToString(), -206f);
 
         // End Panel (center, initially inactive)
         GameObject endPanelGO = new GameObject("EndPanel");

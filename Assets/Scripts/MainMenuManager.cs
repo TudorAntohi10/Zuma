@@ -30,7 +30,7 @@ public class MainMenuManager : MonoBehaviour
         }
 
         // Refresh all level buttons with current unlock state
-        foreach (LevelButton lb in FindObjectsOfType<LevelButton>())
+        foreach (LevelButton lb in FindObjectsByType<LevelButton>(FindObjectsSortMode.None))
             lb.Refresh();
     }
 
